@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Deep-Retina{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Nunito:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #a8bfd4;
+      --bg2:       #b8cce0;
+      --surface:   rgba(255,255,255,0.55);
+      --surface2:  rgba(255,255,255,0.75);
+      --border:    rgba(255,255,255,0.6);
+      --accent:    #2d3f6b;
+      --accent2:   #3d5a8a;
+      --text:      #1e2d4a;
+      --muted:     #5a7090;
+      --danger:    #c0392b;
+      --success:   #27ae60;
+      --font-head: 'Courier Prime', monospace;
+      --font-body: 'Nunito', sans-serif;
+      --radius:    16px;
+      --shadow:    0 4px 24px rgba(30,45,74,0.10);
+    }
+
+    body {
+      background: var(--bg);
+      background-image:
+        radial-gradient(ellipse at 20% 50%, rgba(255,255,255,0.15) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 20%, rgba(180,210,240,0.3) 0%, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 15px;
+      min-height: 100vh;
+    }
+
+    /* Навигация */
+    nav {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2rem;
+      height: 56px;
+      background: rgba(255,255,255,0.25);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 100;
+    }
+    nav.visible { display: flex; }
+
+    .nav-logo {
+      font-family: var(--font-head);
+      font-size: 1.1rem; font-weight: 700;
+      color: var(--accent);
+      text-decoration: none;
+      letter-spacing: 0.02em;
+    }
+    .nav-links { display: flex; align-items: center; gap: 0.25rem; }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      padding: 0.4rem 1rem;
+      border-radius: 20px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    .nav-links a:hover, .nav-links a.active {
+      color: var(--accent);
+      background: rgba(255,255,255,0.5);
+    }
+    .nav-right { display: flex; align-items: center; gap: 0.75rem; }
+    .nav-user-name {
+      font-size: 0.85rem; font-weight: 500;
+      color: var(--accent);
+    }
+    .btn-logout {
+      background: rgba(255,255,255,0.5);
+      border: 1px solid var(--border);
+      color: var(--muted); padding: 0.35rem 1rem;
+      border-radius: 20px; cursor: pointer;
+      font-size: 0.82rem; font-family: var(--font-body);
+      font-weight: 500;
+      transition: all 0.2s;
+      display: flex; align-items: center; gap: 0.4rem;
+    }
+    .btn-logout:hover { background: rgba(255,255,255,0.8); color: var(--danger); border-color: var(--danger); }
+
+    /* Контейнер */
+    .container { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+
+    /* Кнопки */
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.65rem 1.6rem;
+      border-radius: 30px;
+      font-family: var(--font-body); font-size: 0.88rem;
+      font-weight: 600; cursor: pointer;
+      transition: all 0.2s; border: none; text-decoration: none;
+    }
+    .btn-primary {
+      background: var(--accent); color: #fff;
+      box-shadow: 0 4px 16px rgba(45,63,107,0.25);
+    }
+    .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(45,63,107,0.3); }
+    .btn-secondary {
+      background: rgba(255,255,255,0.6);
+      color: var(--accent);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.9); }
+    .btn-outline-danger {
+      background: transparent; color: var(--danger);
+      border: 1.5px solid var(--danger);
+    }
+    .btn-outline-danger:hover { background: rgba(192,57,43,0.08); }
+    .btn-outline-success {
+      background: transparent; color: var(--success);
+      border: 1.5px solid var(--success);
+    }
+    .btn-outline-success:hover { background: rgba(39,174,96,0.08); }
+
+    /* Карточка */
+    .card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 2rem; right: 2rem;
+      background: var(--accent); color: #fff;
+      border-radius: 12px; padding: 0.85rem 1.25rem;
+      max-width: 300px; font-size: 0.88rem; font-weight: 500;
+      transform: translateY(80px); opacity: 0;
+      transition: all 0.3s; z-index: 999;
+      box-shadow: 0 4px 20px rgba(45,63,107,0.3);
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.error { background: var(--danger); }
+    #toast.success { background: var(--success); }
+
+    /* Badge */
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.7rem;
+      border-radius: 20px;
+      font-size: 0.75rem; font-weight: 600;
+    }
+    .badge-success { background: rgba(39,174,96,0.15); color: var(--success); border: 1px solid rgba(39,174,96,0.3); }
+    .badge-danger  { background: rgba(192,57,43,0.12); color: var(--danger); border: 1px solid rgba(192,57,43,0.3); }
+    .badge-info    { background: rgba(45,63,107,0.1); color: var(--accent); border: 1px solid rgba(45,63,107,0.2); }
+    .badge-muted   { background: rgba(90,112,144,0.1); color: var(--muted); border: 1px solid rgba(90,112,144,0.2); }
+  </style>
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<nav id="mainNav">
+  <a class="nav-logo" href="/upload/">Deep-Retina</a>
+  <div class="nav-links">
+    <a href="/upload/" id="link-upload">Новый анализ</a>
+    <a href="/history/" id="link-history">История загрузок</a>
+  </div>
+  <div class="nav-right">
+    <span class="nav-user-name" id="navUsername"></span>
+    <button class="btn-logout" onclick="logout()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      Выйти
+    </button>
+  </div>
+</nav>
+
+<div id="toast"></div>
+
+{% block content %}{% endblock %}
+
+<script>
+  const TOKEN_KEY = 'dr_token';
+  function getToken() { return localStorage.getItem(TOKEN_KEY); }
+  function setToken(t) { localStorage.setItem(TOKEN_KEY, t); }
+  function removeToken() { localStorage.removeItem(TOKEN_KEY); }
+
+  async function apiRequest(url, options = {}) {
+    const token = getToken();
+    const headers = { 'Content-Type': 'application/json', ...options.headers };
+    if (token) headers['Authorization'] = `Token ${token}`;
+    if (options.body instanceof FormData) delete headers['Content-Type'];
+    const res = await fetch(url, { ...options, headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw { status: res.status, data };
+    return data;
+  }
+
+  function showToast(msg, type = 'success') {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = `show ${type}`;
+    setTimeout(() => el.classList.remove('show'), 3500);
+  }
+
+  async function logout() {
+    try { await apiRequest('/api/users/logout/', { method: 'POST' }); } catch {}
+    removeToken();
+    window.location.href = '/login/';
+  }
+
+  const publicPages = ['/login/', '/register/'];
+  const isPublic = publicPages.includes(window.location.pathname);
+
+  if (isPublic) {
+    document.getElementById('mainNav').style.display = 'none';
+  } else if (!getToken()) {
+    window.location.href = '/login/';
+  } else {
+    const nav = document.getElementById('mainNav');
+    nav.style.display = 'flex';
+    nav.classList.add('visible');
+
+    const path = window.location.pathname;
+    if (path.startsWith('/upload/')) document.getElementById('link-upload').classList.add('active');
+    if (path.startsWith('/history/')) document.getElementById('link-history').classList.add('active');
+
+    apiRequest('/api/users/profile/').then(user => {
+      document.getElementById('navUsername').textContent = user.username || '';
+    }).catch(() => {
+      removeToken();
+      window.location.href = '/login/';
+    });
+  }
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

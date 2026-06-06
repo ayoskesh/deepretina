@@ -1,0 +1,231 @@
+{% extends 'base.html' %}
+{% block title %}Новый анализ — Deep-Retina{% endblock %}
+
+{% block extra_css %}
+<style>
+  .page-wrap {
+    min-height: calc(100vh - 56px);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 2rem;
+  }
+
+  .page-title {
+    font-family: var(--font-head);
+    font-size: 1.8rem; font-weight: 700;
+    color: rgba(255,255,255,0.7);
+    text-align: center;
+    margin-bottom: 2.5rem;
+    letter-spacing: 0.02em;
+  }
+
+  .upload-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(12px);
+    padding: 2.5rem;
+    width: 100%; max-width: 520px;
+    display: flex; flex-direction: column;
+    align-items: center; gap: 1.5rem;
+  }
+
+  .drop-zone {
+    width: 100%;
+    border: 2px dashed rgba(45,63,107,0.3);
+    border-radius: 12px;
+    min-height: 180px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 0.75rem; cursor: pointer;
+    transition: all 0.25s; position: relative;
+    background: rgba(255,255,255,0.3);
+    padding: 2rem;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(255,255,255,0.5);
+  }
+  .drop-zone input[type=file] {
+    position: absolute; inset: 0;
+    opacity: 0; cursor: pointer; width: 100%;
+  }
+  .drop-icon {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: rgba(45,63,107,0.1);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .drop-text { text-align: center; color: var(--muted); font-size: 0.88rem; }
+  .drop-text strong { color: var(--accent); display: block; margin-bottom: 0.2rem; }
+
+  /* Превью */
+  .file-preview { display: none; flex-direction: column; align-items: center; gap: 0.75rem; width: 100%; }
+  .file-preview img { max-width: 100%; max-height: 200px; border-radius: 10px; object-fit: contain; }
+  .file-name { font-size: 0.82rem; color: var(--muted); background: rgba(255,255,255,0.5); padding: 0.35rem 0.8rem; border-radius: 20px; }
+
+  /* Прогресс */
+  .progress-wrap { display: none; width: 100%; }
+  .progress-label { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.5rem; text-align: center; }
+  .progress-bar-bg { background: rgba(45,63,107,0.15); border-radius: 99px; height: 8px; overflow: hidden; }
+  .progress-bar { height: 100%; background: var(--accent); border-radius: 99px; width: 0%; transition: width 0.4s; }
+
+  .btn-analyze {
+    padding: 0.85rem 3rem;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 30px;
+    font-family: var(--font-body); font-size: 0.95rem;
+    font-weight: 600; cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 4px 16px rgba(45,63,107,0.25);
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+  .btn-analyze:hover { background: var(--accent2); transform: translateY(-1px); }
+  .btn-analyze:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+  <div class="page-title">Новый анализ</div>
+
+  <div class="upload-card">
+    <!-- Зона загрузки -->
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".dcm,.dicom,.png,.jpg,.jpeg">
+      <div class="drop-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2d3f6b" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <div class="drop-text">
+        <strong>Загрузить изображение</strong>
+        DICOM, PNG, JPEG — до 100 МБ
+      </div>
+    </div>
+
+    <!-- Превью файла -->
+    <div class="file-preview" id="filePreview">
+      <img id="previewImg" src="" alt="Превью">
+      <div class="file-name" id="fileName"></div>
+      <button class="btn btn-secondary" onclick="resetFile()" style="font-size:0.82rem; padding:0.4rem 1rem;">Выбрать другой</button>
+    </div>
+<!-- Добавьте после drop-zone/file-preview блока, перед progress-wrap -->
+<div style="width:100%; display:flex; flex-direction:column; gap:0.75rem;">
+  <div>
+    <label style="font-size:0.78rem; color:var(--muted); font-weight:500; display:block; margin-bottom:0.4rem;">Глаз</label>
+    <select id="eyeType" style="width:100%; background:rgba(255,255,255,0.5); border:1px solid rgba(45,63,107,0.2); border-radius:8px; padding:0.55rem 0.85rem; font-family:var(--font-body); font-size:0.88rem; color:var(--text); outline:none; appearance:none;">
+      <option value="od">Правый глаз (OD)</option>
+      <option value="os">Левый глаз (OS)</option>
+      <option value="both">Оба глаза</option>
+    </select>
+  </div>
+  <div>
+    <label style="font-size:0.78rem; color:var(--muted); font-weight:500; display:block; margin-bottom:0.4rem;">ID пациента</label>
+    <input type="text" id="patientId" placeholder="Анонимный код пациента"
+      style="width:100%; background:rgba(255,255,255,0.5); border:1px solid rgba(45,63,107,0.2); border-radius:8px; padding:0.55rem 0.85rem; font-family:var(--font-body); font-size:0.88rem; color:var(--text); outline:none; transition:border-color 0.2s;"
+      onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='rgba(45,63,107,0.2)'">
+  </div>
+</div>
+    <!-- Прогресс -->
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-label" id="progressStatus">Анализируем...</div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+    </div>
+
+    <button class="btn-analyze" onclick="startUpload()" id="uploadBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      Анализировать
+    </button>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let selectedFile = null;
+  const dropZone  = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+  function handleFile(file) {
+    selectedFile = file;
+    document.getElementById('fileName').textContent = `${file.name} (${(file.size/1024/1024).toFixed(1)} МБ)`;
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (['png','jpg','jpeg'].includes(ext)) {
+      const reader = new FileReader();
+      reader.onload = e => { document.getElementById('previewImg').src = e.target.result; };
+      reader.readAsDataURL(file);
+    } else {
+      document.getElementById('previewImg').style.display = 'none';
+    }
+    dropZone.style.display = 'none';
+    document.getElementById('filePreview').style.display = 'flex';
+  }
+
+  function resetFile() {
+    selectedFile = null; fileInput.value = '';
+    dropZone.style.display = 'flex';
+    document.getElementById('filePreview').style.display = 'none';
+    document.getElementById('previewImg').style.display = 'block';
+  }
+
+  function setProgress(pct, status) {
+    document.getElementById('progressBar').style.width = pct + '%';
+    document.getElementById('progressStatus').textContent = status;
+  }
+
+  async function startUpload() {
+    if (!selectedFile) { showToast('Выберите файл', 'error'); return; }
+    const btn = document.getElementById('uploadBtn');
+    btn.disabled = true; btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg> Загружаем...';
+    document.getElementById('progressWrap').style.display = 'block';
+    setProgress(15, 'Загружаем файл...');
+
+    try {
+      const formData = new FormData();
+      formData.append('image_file', selectedFile);
+      formData.append('eye_type', document.getElementById('eyeType').value);
+      formData.append('patient_id', document.getElementById('patientId').value);
+      const uploadData = await apiRequest('/api/images/upload/', { method: 'POST', body: formData });
+      setProgress(35, 'Запускаем нейросеть...');
+
+      await apiRequest('/api/analysis/analyze/', {
+        method: 'POST', body: JSON.stringify({ oct_image_id: uploadData.oct_image_id }),
+      });
+      setProgress(50, 'Нейросеть анализирует снимок...');
+
+      let attempts = 0;
+      const interval = setInterval(async () => {
+        attempts++;
+        setProgress(Math.min(50 + attempts * 2, 90), 'Обрабатываем результат...');
+        try {
+          const data = await apiRequest(`/api/analysis/status/${uploadData.oct_image_id}/`);
+          if (data.status === 'completed') {
+            clearInterval(interval); setProgress(100, 'Готово!');
+            setTimeout(() => window.location.href = `/results/${data.id}/`, 500);
+          } else if (data.status === 'error') {
+            clearInterval(interval);
+            showToast('Ошибка анализа: ' + (data.error_message || ''), 'error');
+            btn.disabled = false; btn.textContent = 'Анализировать';
+            document.getElementById('progressWrap').style.display = 'none';
+          }
+        } catch {}
+        if (attempts >= 30) { clearInterval(interval); showToast('Превышено время ожидания', 'error'); }
+      }, 2000);
+    } catch(e) {
+      showToast(e.data?.error || 'Ошибка загрузки', 'error');
+      btn.disabled = false; btn.textContent = 'Анализировать';
+      document.getElementById('progressWrap').style.display = 'none';
+    }
+  }
+</script>
+{% endblock %}

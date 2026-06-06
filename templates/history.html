@@ -1,0 +1,243 @@
+{% extends 'base.html' %}
+{% block title %}История загрузок — Deep-Retina{% endblock %}
+
+{% block extra_css %}
+<style>
+  .page-wrap { padding: 2rem; max-width: 1000px; margin: 0 auto; }
+
+  .page-header {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+  .page-title {
+    font-family: var(--font-head);
+    font-size: 1.8rem; font-weight: 700;
+    color: rgba(255,255,255,0.7);
+    letter-spacing: 0.02em;
+  }
+
+  /* Фильтрация */
+  .filter-wrap {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+    margin-bottom: 1rem;
+  }
+  .filter-toggle {
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 0.85rem 1.25rem;
+    cursor: pointer; font-size: 0.9rem; font-weight: 600;
+    color: var(--accent); user-select: none;
+  }
+  .filter-toggle svg { transition: transform 0.2s; }
+  .filter-toggle.open svg { transform: rotate(180deg); }
+  .filter-body {
+    display: none;
+    padding: 1rem 1.25rem 1.25rem;
+    border-top: 1px solid rgba(45,63,107,0.1);
+  }
+  .filter-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem; margin-bottom: 1rem;
+  }
+  .filter-input {
+    background: rgba(255,255,255,0.5);
+    border: 1px solid rgba(45,63,107,0.2);
+    border-radius: 8px; padding: 0.55rem 0.85rem;
+    font-family: var(--font-body); font-size: 0.85rem;
+    color: var(--text); outline: none; width: 100%;
+    transition: border-color 0.2s;
+  }
+  .filter-input:focus { border-color: var(--accent); }
+  .filter-input::placeholder { color: rgba(90,112,144,0.6); }
+
+  /* Таблица */
+  .table-wrap {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; padding: 0.85rem 1.25rem;
+    font-size: 0.78rem; font-weight: 600;
+    color: var(--muted); text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid rgba(45,63,107,0.12);
+  }
+  td {
+    padding: 0.9rem 1.25rem;
+    border-bottom: 1px solid rgba(45,63,107,0.06);
+    font-size: 0.88rem; vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.3); }
+
+  .thumb {
+    width: 40px; height: 40px; object-fit: cover;
+    border-radius: 6px; background: rgba(45,63,107,0.1);
+    display: block;
+  }
+  .thumb-placeholder {
+    width: 40px; height: 40px; border-radius: 6px;
+    background: rgba(45,63,107,0.1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+  }
+
+  .empty-state {
+    text-align: center; padding: 4rem 2rem;
+    color: var(--muted);
+  }
+  .empty-icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+  .loading-cell { text-align: center; padding: 3rem; color: var(--muted); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+  <div class="page-header">
+    <div class="page-title">История загрузок</div>
+    <a href="/upload/" class="btn btn-primary">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+      Новый анализ
+    </a>
+  </div>
+
+  <!-- Фильтрация -->
+  <div class="filter-wrap">
+    <div class="filter-toggle" onclick="toggleFilter(this)">
+      Фильтрация
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+    </div>
+    <div class="filter-body" id="filterBody">
+      <div class="filter-grid">
+        <input class="filter-input" id="fLastName" placeholder="Фамилия">
+        <input class="filter-input" id="fFirstName" placeholder="Имя">
+        <input class="filter-input" id="fMiddleName" placeholder="Отчество">
+        <input class="filter-input" id="fBirthDate" type="date" placeholder="Дата рождения">
+        <input class="filter-input" id="fCardNum" placeholder="Номер карты">
+        <input class="filter-input" id="fPolicy" placeholder="Полис">
+      </div>
+      <button class="btn btn-primary" onclick="loadHistory()" style="padding: 0.55rem 1.5rem; font-size: 0.85rem;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Поиск
+      </button>
+    </div>
+  </div>
+
+  <!-- Таблица -->
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th></th>
+          <th>ФИО / ID пациента</th>
+          <th>Диагноз</th>
+          <th>Врач</th>
+          <th>Дата</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="historyBody">
+        <tr><td colspan="6" class="loading-cell">Загружаем историю...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function toggleFilter(el) {
+    el.classList.toggle('open');
+    document.getElementById('filterBody').style.display =
+      el.classList.contains('open') ? 'block' : 'none';
+  }
+
+  function formatDate(str) {
+    return new Date(str).toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  }
+
+  const statusMap = {
+    completed:  ['badge-success', 'Завершено'],
+    processing: ['badge-info',    'Обрабатывается'],
+    pending:    ['badge-muted',   'В очереди'],
+    error:      ['badge-danger',  'Ошибка'],
+  };
+
+  async function loadHistory() {
+    const tbody = document.getElementById('historyBody');
+    tbody.innerHTML = '<tr><td colspan="6" class="loading-cell">Загружаем...</td></tr>';
+
+    // Собираем параметры фильтра
+    const params = new URLSearchParams();
+    const date = document.getElementById('fBirthDate').value;
+    if (date) params.set('date', date);
+
+    // Остальные поля — для будущего поиска по пациенту
+    const lastName   = document.getElementById('fLastName').value.trim();
+    const firstName  = document.getElementById('fFirstName').value.trim();
+    const cardNum    = document.getElementById('fCardNum').value.trim();
+    const policy     = document.getElementById('fPolicy').value.trim();
+
+    if (lastName)  params.set('last_name', lastName);
+    if (firstName) params.set('first_name', firstName);
+    if (cardNum)   params.set('card_num', cardNum);
+    if (policy)    params.set('policy', policy);
+
+    const url = '/api/analysis/history/' + (params.toString() ? '?' + params.toString() : '');
+
+    try {
+        const data = await apiRequest(url);
+
+        if (!data.length) {
+            tbody.innerHTML = `<tr><td colspan="6">
+              <div class="empty-state">
+                <div class="empty-icon">📋</div>
+                <p>Ничего не найдено</p>
+                <a href="/upload/" class="btn btn-primary" style="margin-top:1rem;">Загрузить снимок</a>
+              </div>
+            </td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = data.map(item => {
+            const [badgeCls, badgeLbl] = statusMap[item.status] || ['badge-muted', '—'];
+            const conf = item.confidence ? parseFloat(item.confidence).toFixed(0) + '%' : '—';
+            const thumb = item.preview_url
+                ? `<img class="thumb" src="${item.preview_url}" alt="">`
+                : `<div class="thumb-placeholder">🫁</div>`;
+
+            return `<tr>
+              <td>${thumb}</td>
+              <td style="font-weight:500;">${item.patient_id || '—'}</td>
+              <td>
+                ${item.pathology || '—'}
+                ${conf !== '—' ? `<br><span style="font-size:0.75rem;color:var(--muted);">${conf}</span>` : ''}
+              </td>
+              <td style="color:var(--muted);">${item.doctor_name || '—'}</td>
+              <td style="color:var(--muted); font-size:0.82rem;">${formatDate(item.uploaded_at)}</td>
+              <td>
+                ${item.analysis_id
+                  ? `<a href="/results/${item.analysis_id}/" class="btn btn-secondary" style="font-size:0.8rem; padding:0.35rem 0.9rem;">Открыть</a>`
+                  : '—'}
+              </td>
+            </tr>`;
+        }).join('');
+
+    } catch {
+        tbody.innerHTML = '<tr><td colspan="6" class="loading-cell">Ошибка загрузки</td></tr>';
+    }
+}
+
+  loadHistory();
+</script>
+{% endblock %}

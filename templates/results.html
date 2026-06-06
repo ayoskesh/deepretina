@@ -1,0 +1,368 @@
+{% extends 'base.html' %}
+{% block title %}Результат — Deep-Retina{% endblock %}
+
+{% block extra_css %}
+<style>
+  .page-wrap { padding: 2rem; max-width: 1100px; margin: 0 auto; }
+
+  .result-header {
+    margin-bottom: 1.5rem;
+  }
+  .result-alert {
+    display: inline-flex; align-items: center; gap: 0.6rem;
+    background: rgba(255,255,255,0.6); border: 1px solid var(--border);
+    border-radius: 30px; padding: 0.6rem 1.2rem;
+    font-size: 0.9rem; font-weight: 600; color: var(--text);
+    backdrop-filter: blur(8px);
+  }
+  .result-alert .alert-icon { color: var(--danger); font-size: 1rem; }
+  .result-alert .prob { color: var(--danger); margin-left: 1rem; }
+  .result-title-main {
+    font-family: var(--font-head);
+    font-size: 1.8rem; font-weight: 700;
+    color: rgba(255,255,255,0.7);
+    margin-bottom: 1rem;
+    letter-spacing: 0.02em;
+  }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .img-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+  }
+  .img-card-title {
+    padding: 0.75rem 1.25rem;
+    font-size: 0.85rem; font-weight: 600;
+    color: var(--muted);
+    border-bottom: 1px solid rgba(45,63,107,0.1);
+  }
+  .img-card-body {
+    min-height: 260px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,0.3);
+    padding: 1rem;
+  }
+  .img-card-body img { max-width: 100%; max-height: 260px; border-radius: 8px; object-fit: contain; }
+  .img-card-body canvas { max-width: 100%; max-height: 260px; border-radius: 8px; }
+  .img-placeholder { color: var(--muted); font-size: 0.85rem; text-align: center; }
+
+  /* Правая панель */
+  .result-right { display: flex; flex-direction: column; gap: 1.25rem; }
+
+  .zones-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+    padding: 1.25rem;
+  }
+  .zones-title { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 1rem; font-weight: 600; }
+
+  .zone-row {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 0.75rem;
+  }
+  .zone-label {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 0.85rem; font-weight: 500;
+    border: 1.5px solid; border-radius: 20px;
+    padding: 0.35rem 0.85rem;
+  }
+  .zone-label.pathology { color: var(--danger); border-color: var(--danger); }
+  .zone-label.normal { color: var(--success); border-color: var(--success); }
+  .zone-bar-wrap { display: flex; align-items: center; gap: 0.75rem; }
+  .zone-bar-bg { width: 80px; height: 4px; border-radius: 99px; background: rgba(45,63,107,0.15); overflow: hidden; }
+  .zone-bar { height: 100%; border-radius: 99px; }
+  .zone-pct { font-size: 0.82rem; font-weight: 600; color: var(--accent); min-width: 36px; text-align: right; }
+
+  /* Заключение */
+  .conclusion-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+    padding: 1.25rem;
+  }
+  .conclusion-title { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 0.75rem; }
+  .conclusion-text { font-size: 0.88rem; color: var(--text); line-height: 1.6; min-height: 60px; }
+
+  /* Кнопки внизу */
+  .result-footer {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-top: 0.5rem;
+  }
+  .footer-left { display: flex; gap: 0.75rem; }
+
+  /* Opacity slider */
+  .slider-wrap { display: flex; align-items: center; gap: 0.75rem; font-size: 0.82rem; color: var(--muted); }
+  .slider-wrap input[type=range] { accent-color: var(--accent); width: 100px; }
+
+  @media (max-width: 750px) {
+    .result-grid { grid-template-columns: 1fr; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+  <div class="result-header">
+    <div class="result-title-main">Результат</div>
+    <div class="result-alert" id="resultAlert" style="display:none;">
+      <span class="alert-icon">⚠</span>
+      <span id="alertText">Обнаружена патология</span>
+      <span class="prob" id="alertProb"></span>
+    </div>
+  </div>
+
+  <div style="display:grid; grid-template-columns: 1fr 300px; gap: 1.25rem; align-items: start;">
+    <!-- Снимки -->
+    <div>
+      <div class="result-grid">
+        <div class="img-card">
+          <div class="img-card-title">Исходная фотография</div>
+          <div class="img-card-body">
+            <img id="originalImg" src="" alt="Исходный снимок" style="display:none;">
+            <div class="img-placeholder" id="origPlaceholder">Загружаем снимок...</div>
+          </div>
+        </div>
+        <div class="img-card">
+          <div class="img-card-title">Результат</div>
+          <div class="img-card-body">
+            <canvas id="heatmapCanvas" style="display:none;"></canvas>
+            <div class="img-placeholder" id="heatPlaceholder">Загружаем тепловую карту...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Слайдер прозрачности -->
+      <div class="slider-wrap" style="margin-bottom: 1rem; justify-content: flex-end;">
+        <span>Насыщенность маски:</span>
+        <input type="range" id="opacitySlider" min="0" max="100" value="50">
+        <span id="opacityVal">50%</span>
+      </div>
+
+      <!-- Заключение -->
+      <div class="conclusion-card">
+        <div class="conclusion-title">Заключение нейросети</div>
+        <div class="conclusion-text" id="conclusionText">Анализируем результаты...</div>
+      </div>
+    </div>
+
+    <!-- Правая панель -->
+    <div class="result-right">
+      <div class="zones-card">
+        <div class="zones-title">Насыщенность</div>
+
+        <div class="zone-row">
+          <div class="zone-label pathology">
+            <span>⚠</span> Подозрение на патологию
+          </div>
+        </div>
+        <div class="zone-row" style="margin-bottom: 1.25rem;">
+          <div class="zone-bar-wrap" style="width:100%;">
+            <div class="zone-bar-bg" style="flex:1;">
+              <div class="zone-bar" id="pathBar" style="background: var(--danger); width: 0%;"></div>
+            </div>
+            <div class="zone-pct" id="pathPct">—</div>
+          </div>
+        </div>
+
+        <div class="zone-row">
+          <div class="zone-label normal">
+            <span>✓</span> Норма
+          </div>
+        </div>
+        <div class="zone-row">
+          <div class="zone-bar-wrap" style="width:100%;">
+            <div class="zone-bar-bg" style="flex:1;">
+              <div class="zone-bar" id="normBar" style="background: var(--success); width: 0%;"></div>
+            </div>
+            <div class="zone-pct" id="normPct">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Статус -->
+      <div class="zones-card">
+        <div class="zones-title">Информация</div>
+        <div style="display:flex; flex-direction:column; gap:0.5rem; font-size:0.85rem;">
+          <div style="display:flex; justify-content:space-between;">
+            <span style="color:var(--muted);">Статус</span>
+            <span id="statusText" style="font-weight:500;">—</span>
+          </div>
+          <div style="display:flex; justify-content:space-between;">
+            <span style="color:var(--muted);">Версия модели</span>
+            <span id="modelText" style="font-weight:500;">—</span>
+          </div>
+          <div style="display:flex; justify-content:space-between;">
+            <span style="color:var(--muted);">Дата</span>
+            <span id="dateText" style="font-weight:500;">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Кнопки внизу -->
+  <div class="result-footer" style="margin-top: 1.5rem;">
+    <div class="footer-left">
+      <button class="btn btn-outline-success" id="btnConfirm" onclick="sendFeedback('confirmed')">Подтверждаю</button>
+      <button class="btn btn-outline-danger" id="btnWrong" onclick="sendFeedback('incorrect')">Нейросеть ошиблась</button>
+    </div>
+    <div style="display:flex; gap:0.75rem;">
+      <button class="btn btn-secondary" onclick="downloadPdf()" id="pdfBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Сохранить
+      </button>
+      <a href="/history/" class="btn btn-secondary">← История</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const analysisId = parseInt(window.location.pathname.split('/').filter(Boolean)[1]);
+  let origImg = new Image(), heatImg = new Image(), showHeat = true;
+  const canvas = document.getElementById('heatmapCanvas');
+  const ctx = canvas.getContext('2d');
+  const slider = document.getElementById('opacitySlider');
+
+  slider.addEventListener('input', () => {
+    document.getElementById('opacityVal').textContent = slider.value + '%';
+    drawCanvas();
+  });
+
+  function drawCanvas() {
+    if (!origImg.src) return;
+    canvas.width = origImg.naturalWidth || 512;
+    canvas.height = origImg.naturalHeight || 512;
+    ctx.drawImage(origImg, 0, 0, canvas.width, canvas.height);
+    if (heatImg.src && showHeat) {
+      ctx.globalAlpha = slider.value / 100;
+      ctx.drawImage(heatImg, 0, 0, canvas.width, canvas.height);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function renderResult(data) {
+    if (data.status !== 'completed') {
+      document.getElementById('conclusionText').textContent = data.status === 'error' ? 'Ошибка анализа.' : 'Обрабатывается...';
+      return;
+    }
+
+    const conf = parseFloat(data.confidence) || 0;
+    const isNormal = data.pathology_type === 'normal';
+
+    // Алерт
+    const alertEl = document.getElementById('resultAlert');
+    alertEl.style.display = 'inline-flex';
+    document.getElementById('alertText').textContent = isNormal ? 'Патология не обнаружена' : `Обнаружена патология: ${data.pathology_display}`;
+    document.getElementById('alertProb').textContent = `Вероятность: ${conf.toFixed(0)}%`;
+    if (isNormal) alertEl.querySelector('.alert-icon').textContent = '✓';
+
+    // Полосы насыщенности
+    const pathPct = isNormal ? 0 : conf;
+    const normPct = isNormal ? conf : (100 - conf);
+    document.getElementById('pathBar').style.width = pathPct + '%';
+    document.getElementById('pathPct').textContent = pathPct.toFixed(0) + '%';
+    document.getElementById('normBar').style.width = normPct + '%';
+    document.getElementById('normPct').textContent = normPct.toFixed(0) + '%';
+
+    // Заключение
+    const conclusions = {
+      normal:  'Признаков патологии сетчатки не выявлено. Рекомендуется плановое наблюдение.',
+      dmo:     'Выявлены признаки диабетического макулярного отёка. Рекомендуется консультация офтальмолога.',
+      amd_dry: 'Выявлены признаки сухой формы возрастной макулярной дегенерации (друзы). Требуется наблюдение.',
+      amd_wet: 'Выявлены признаки влажной формы ВМД (хориоидальная неоваскуляризация). Срочная консультация.',
+      other:   'Выявлены изменения, требующие дополнительного обследования.',
+    };
+    document.getElementById('conclusionText').textContent =
+      (conclusions[data.pathology_type] || 'Анализ завершён.') +
+      ' Результат носит рекомендательный характер. Окончательный диагноз ставит врач.';
+
+    // Инфо
+    document.getElementById('statusText').textContent = 'Завершено';
+    document.getElementById('modelText').textContent = data.model_version_name || '—';
+    document.getElementById('dateText').textContent = new Date(data.analyzed_at).toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+
+    // Обратная связь
+    if (data.doctor_feedback === 'confirmed') document.getElementById('btnConfirm').style.background = 'rgba(39,174,96,0.15)';
+    if (data.doctor_feedback === 'incorrect') document.getElementById('btnWrong').style.background = 'rgba(192,57,43,0.12)';
+
+    // Изображения
+    if (data.oct_image_preview) {
+      const url = data.oct_image_preview.startsWith('http') ? data.oct_image_preview : window.location.origin + data.oct_image_preview;
+      origImg.onload = () => {
+        document.getElementById('originalImg').src = url;
+        document.getElementById('originalImg').style.display = 'block';
+        document.getElementById('origPlaceholder').style.display = 'none';
+        canvas.style.display = 'block';
+        document.getElementById('heatPlaceholder').style.display = 'none';
+        drawCanvas();
+      };
+      origImg.src = url;
+    }
+    if (data.heatmap_image) {
+      let hUrl;
+      if (data.heatmap_image.startsWith('http')) {
+          hUrl = data.heatmap_image;
+      } else if (data.heatmap_image.startsWith('/media/')) {
+          // Уже полный путь с /media/
+          hUrl = window.location.origin + data.heatmap_image;
+      } else {
+          // Просто имя файла
+          hUrl = window.location.origin + '/media/' + data.heatmap_image;
+      }
+      heatImg.onload = drawCanvas;
+      heatImg.src = hUrl;
+    }
+  }
+
+  async function loadAnalysis() {
+    try {
+      const data = await apiRequest(`/api/analysis/status-by-analysis/${analysisId}/`);
+      renderResult(data);
+      if (data.status === 'processing' || data.status === 'pending') setTimeout(loadAnalysis, 3000);
+    } catch { showToast('Не удалось загрузить результат', 'error'); }
+  }
+
+  async function sendFeedback(feedback) {
+    try {
+      await apiRequest('/api/analysis/feedback/', { method: 'POST', body: JSON.stringify({ analysis_id: analysisId, feedback }) });
+      showToast('Оценка сохранена', 'success');
+      document.getElementById('btnConfirm').style.background = feedback === 'confirmed' ? 'rgba(39,174,96,0.15)' : '';
+      document.getElementById('btnWrong').style.background = feedback === 'incorrect' ? 'rgba(192,57,43,0.12)' : '';
+    } catch { showToast('Ошибка при сохранении', 'error'); }
+  }
+
+  async function downloadPdf() {
+    const btn = document.getElementById('pdfBtn');
+    btn.textContent = 'Генерируем...'; btn.disabled = true;
+    try {
+      const res = await fetch(`/api/reports/download/${analysisId}/`, { headers: { 'Authorization': `Token ${getToken()}` } });
+      if (!res.ok) throw new Error();
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = `report_${analysisId}.pdf`;
+      a.click();
+    } catch { showToast('Ошибка генерации PDF', 'error'); }
+    btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> Сохранить';
+    btn.disabled = false;
+  }
+
+  loadAnalysis();
+</script>
+{% endblock %}

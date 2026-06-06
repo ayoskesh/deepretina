@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+{% block title %}Авторизация — Deep-Retina{% endblock %}
+
+{% block extra_css %}
+<style>
+  body {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    min-height: 100vh;
+  }
+
+  .login-logo {
+    font-family: var(--font-head);
+    font-size: 2.8rem; font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+    margin-bottom: 2rem;
+    text-align: center;
+  }
+
+  .login-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(12px);
+    padding: 2.5rem 2rem;
+    width: 100%; max-width: 440px;
+  }
+
+  .login-card-title {
+    font-family: var(--font-body);
+    font-size: 1.1rem; font-weight: 600;
+    color: var(--accent);
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+
+  .field { margin-bottom: 1.4rem; }
+  .field label {
+    display: block; font-size: 0.8rem;
+    color: var(--muted); margin-bottom: 0.5rem;
+    font-weight: 500;
+  }
+  .input-wrap {
+    display: flex; align-items: center;
+    border-bottom: 1.5px solid rgba(45,63,107,0.25);
+    padding: 0.5rem 0;
+    transition: border-color 0.2s;
+  }
+  .input-wrap:focus-within { border-color: var(--accent); }
+  .input-wrap svg { color: var(--muted); margin-right: 0.6rem; flex-shrink: 0; }
+  .input-wrap input {
+    flex: 1; background: transparent; border: none; outline: none;
+    font-family: var(--font-body); font-size: 0.95rem;
+    color: var(--text);
+  }
+  .input-wrap input::placeholder { color: rgba(90,112,144,0.5); }
+
+  .btn-login {
+    width: 100%; padding: 0.85rem;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 30px;
+    font-family: var(--font-body); font-size: 0.95rem;
+    font-weight: 600; cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 4px 16px rgba(45,63,107,0.25);
+    margin-top: 0.5rem;
+  }
+  .btn-login:hover { background: var(--accent2); transform: translateY(-1px); }
+  .btn-login:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  .login-footer {
+    display: flex; justify-content: center; gap: 2rem;
+    margin-top: 1.25rem;
+  }
+  .login-footer a {
+    color: var(--muted); font-size: 0.85rem;
+    text-decoration: none; font-weight: 500;
+    transition: color 0.2s;
+  }
+  .login-footer a:hover { color: var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="login-logo">Deep-Retina</div>
+
+<div class="login-card">
+  <div class="login-card-title">Авторизация</div>
+
+  <div class="field">
+    <label>Логин</label>
+    <div class="input-wrap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <input type="text" id="username" placeholder="" autocomplete="username">
+    </div>
+  </div>
+
+  <div class="field">
+    <label>Пароль</label>
+    <div class="input-wrap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <input type="password" id="password" placeholder="" autocomplete="current-password">
+    </div>
+  </div>
+
+  <button class="btn-login" onclick="doLogin()" id="loginBtn">Войти</button>
+
+  <div class="login-footer">
+    <a href="/register/">Зарегистрироваться</a>
+    <a href="#">Восстановить пароль</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  if (getToken()) window.location.href = '/upload/';
+
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+  async function doLogin() {
+    const btn      = document.getElementById('loginBtn');
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+
+    if (!username || !password) { showToast('Заполните логин и пароль', 'error'); return; }
+
+    btn.textContent = 'Входим...'; btn.disabled = true;
+
+    try {
+      const data = await apiRequest('/api/users/login/', {
+        method: 'POST',
+        body: JSON.stringify({ username, password }),
+      });
+      setToken(data.token);
+      window.location.href = '/upload/';
+    } catch (e) {
+      showToast(e.data?.error || 'Неверный логин или пароль', 'error');
+      btn.textContent = 'Войти'; btn.disabled = false;
+    }
+  }
+</script>
+{% endblock %}
